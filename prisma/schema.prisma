@@ -1,0 +1,611 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum LocaleCode {
+  vi
+  en
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+}
+
+enum ProjectStatus {
+  CONCEPT
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ApplicationStatus {
+  NEW
+  REVIEWING
+  INTERVIEW
+  OFFERED
+  REJECTED
+}
+
+// ==========================================
+// 1. AUTHENTICATION & RBAC
+// ==========================================
+
+model User {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  passwordHash String    @map("password_hash")
+  fullName     String    @map("full_name")
+  email        String?   @unique
+  avatar       String?
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  userRoles        UserRole[]
+  sessions         Session[]
+  authoredPosts    Post[]        @relation("PostAuthor")
+  assignedContacts Contact[]     @relation("ContactAssignee")
+  contactNotes     ContactNote[]
+  uploadedMedia    Media[]
+  activityLogs     ActivityLog[]
+
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  module      String
+  action      String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  rolePermissions RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model UserRole {
+  userId     String   @map("user_id")
+  roleId     String   @map("role_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ==========================================
+// 2. PROJECTS
+// ==========================================
+
+model ProjectCategory {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nameVi    String   @map("name_vi")
+  nameEn    String   @map("name_en")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  projects Project[]
+
+  @@map("project_categories")
+}
+
+model Project {
+  id                String        @id @default(cuid())
+  slug              String        @unique
+  categoryId        String        @map("category_id")
+  location          String
+  investor          String?
+  constructionScale String?       @map("construction_scale")
+  startDate         DateTime?     @map("start_date")
+  completionDate    DateTime?     @map("completion_date")
+  featured          Boolean       @default(false)
+  projectStatus     ProjectStatus @default(CONCEPT) @map("project_status")
+  publishStatus     ContentStatus @default(DRAFT) @map("publish_status")
+  thumbnailUrl      String?       @map("thumbnail_url")
+  publishedAt       DateTime?     @map("published_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+  deletedAt         DateTime?     @map("deleted_at")
+
+  category     ProjectCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  translations ProjectTranslation[]
+  images       ProjectImage[]
+
+  @@index([categoryId])
+  @@index([publishStatus, featured])
+  @@index([deletedAt])
+  @@map("projects")
+}
+
+model ProjectTranslation {
+  id             String     @id @default(cuid())
+  projectId      String     @map("project_id")
+  locale         LocaleCode
+  title          String
+  summary        String?
+  description    String
+  highlights     Json?
+  seoTitle       String?    @map("seo_title")
+  seoDescription String?    @map("seo_description")
+  ogImageUrl     String?    @map("og_image_url")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, locale])
+  @@index([locale])
+  @@map("project_translations")
+}
+
+model ProjectImage {
+  id        String   @id @default(cuid())
+  projectId String   @map("project_id")
+  mediaId   String?  @map("media_id")
+  url       String
+  altText   String?  @map("alt_text")
+  captionVi String?  @map("caption_vi")
+  captionEn String?  @map("caption_en")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  media   Media?  @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, sortOrder])
+  @@map("project_images")
+}
+
+// ==========================================
+// 3. SERVICES
+// ==========================================
+
+model ServiceCategory {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nameVi    String   @map("name_vi")
+  nameEn    String   @map("name_en")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  services Service[]
+
+  @@map("service_categories")
+}
+
+model Service {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  code          String        @unique
+  categoryId    String        @map("category_id")
+  timelineVi    String?       @map("timeline_vi")
+  timelineEn    String?       @map("timeline_en")
+  featured      Boolean       @default(false)
+  publishStatus ContentStatus @default(PUBLISHED) @map("publish_status")
+  thumbnailUrl  String?       @map("thumbnail_url")
+  sortOrder     Int           @default(0) @map("sort_order")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  deletedAt     DateTime?     @map("deleted_at")
+
+  category     ServiceCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  translations ServiceTranslation[]
+
+  @@index([categoryId])
+  @@index([publishStatus, sortOrder])
+  @@index([deletedAt])
+  @@map("services")
+}
+
+model ServiceTranslation {
+  id               String     @id @default(cuid())
+  serviceId        String     @map("service_id")
+  locale           LocaleCode
+  title            String
+  shortDescription String     @map("short_description")
+  fullDescription  String     @map("full_description")
+  deliverables     Json?
+  seoTitle         String?    @map("seo_title")
+  seoDescription   String?    @map("seo_description")
+  ogImageUrl       String?    @map("og_image_url")
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, locale])
+  @@index([locale])
+  @@map("service_translations")
+}
+
+// ==========================================
+// 4. NEWS / POSTS
+// ==========================================
+
+model PostCategory {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nameVi    String   @map("name_vi")
+  nameEn    String   @map("name_en")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  posts Post[]
+
+  @@map("post_categories")
+}
+
+model Post {
+  id           String        @id @default(cuid())
+  slug         String        @unique
+  categoryId   String        @map("category_id")
+  authorId     String?       @map("author_id")
+  status       ContentStatus @default(DRAFT)
+  thumbnailUrl String?       @map("thumbnail_url")
+  readTime     Int           @default(4) @map("read_time")
+  publishedAt  DateTime?     @map("published_at")
+  scheduledAt  DateTime?     @map("scheduled_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  deletedAt    DateTime?     @map("deleted_at")
+
+  category     PostCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  author       User?             @relation("PostAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  translations PostTranslation[]
+  tags         PostTagRelation[]
+
+  @@index([categoryId])
+  @@index([status, publishedAt])
+  @@index([deletedAt])
+  @@map("posts")
+}
+
+model PostTranslation {
+  id             String     @id @default(cuid())
+  postId         String     @map("post_id")
+  locale         LocaleCode
+  title          String
+  excerpt        String
+  content        String
+  seoTitle       String?    @map("seo_title")
+  seoDescription String?    @map("seo_description")
+  ogImageUrl     String?    @map("og_image_url")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, locale])
+  @@index([locale])
+  @@map("post_translations")
+}
+
+model PostTag {
+  id     String @id @default(cuid())
+  slug   String @unique
+  nameVi String @map("name_vi")
+  nameEn String @map("name_en")
+
+  posts PostTagRelation[]
+
+  @@map("post_tags")
+}
+
+model PostTagRelation {
+  postId String @map("post_id")
+  tagId  String @map("tag_id")
+
+  post Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  PostTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@map("post_tag_relations")
+}
+
+// ==========================================
+// 5. CUSTOMER CONTACT / MINI CRM
+// ==========================================
+
+model ContactStatus {
+  id        String @id @default(cuid())
+  code      String @unique
+  nameVi    String @map("name_vi")
+  nameEn    String @map("name_en")
+  color     String @default("#64748b")
+  sortOrder Int    @default(0) @map("sort_order")
+
+  contacts Contact[]
+
+  @@map("contact_statuses")
+}
+
+model Contact {
+  id           String     @id @default(cuid())
+  fullName     String     @map("full_name")
+  phone        String
+  email        String?
+  inquiryType  String     @map("inquiry_type")
+  message      String
+  locale       LocaleCode @default(vi)
+  statusId     String     @map("status_id")
+  assignedToId String?    @map("assigned_to_id")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  status     ContactStatus @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  assignedTo User?         @relation("ContactAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  notes      ContactNote[]
+
+  @@index([statusId])
+  @@index([assignedToId])
+  @@index([createdAt])
+  @@map("contacts")
+}
+
+model ContactNote {
+  id        String   @id @default(cuid())
+  contactId String   @map("contact_id")
+  authorId  String?  @map("author_id")
+  note      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([contactId])
+  @@map("contact_notes")
+}
+
+// ==========================================
+// 6. CAREERS
+// ==========================================
+
+model JobPosition {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  titleVi        String        @map("title_vi")
+  titleEn        String        @map("title_en")
+  departmentVi   String        @map("department_vi")
+  departmentEn   String        @map("department_en")
+  locationVi     String        @map("location_vi")
+  locationEn     String        @map("location_en")
+  employmentType String        @map("employment_type")
+  descriptionVi  String        @map("description_vi")
+  descriptionEn  String        @map("description_en")
+  requirementsVi Json?         @map("requirements_vi")
+  requirementsEn Json?         @map("requirements_en")
+  deadline       DateTime?
+  status         ContentStatus @default(PUBLISHED)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  deletedAt      DateTime?     @map("deleted_at")
+
+  applications JobApplication[]
+
+  @@index([status, deadline])
+  @@index([deletedAt])
+  @@map("job_positions")
+}
+
+model JobApplication {
+  id            String            @id @default(cuid())
+  jobPositionId String            @map("job_position_id")
+  fullName      String            @map("full_name")
+  phone         String
+  email         String
+  coverLetter   String?           @map("cover_letter")
+  status        ApplicationStatus @default(NEW)
+  internalNote  String?           @map("internal_note")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  jobPosition JobPosition       @relation(fields: [jobPositionId], references: [id], onDelete: Cascade)
+  files       ApplicationFile[]
+
+  @@index([jobPositionId])
+  @@index([status])
+  @@map("job_applications")
+}
+
+model ApplicationFile {
+  id            String   @id @default(cuid())
+  applicationId String   @map("application_id")
+  fileName      String   @map("file_name")
+  mimeType      String   @map("mime_type")
+  sizeBytes     Int      @map("size_bytes")
+  storageBucket String   @map("storage_bucket")
+  storagePath   String   @map("storage_path")
+  publicUrl     String?  @map("public_url")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@map("application_files")
+}
+
+// ==========================================
+// 7. MEDIA LIBRARY
+// ==========================================
+
+model MediaFolder {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  parentId  String?  @map("parent_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  parent   MediaFolder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children MediaFolder[] @relation("FolderTree")
+  files    Media[]
+
+  @@map("media_folders")
+}
+
+model Media {
+  id            String    @id @default(cuid())
+  folderId      String?   @map("folder_id")
+  fileName      String    @map("file_name")
+  originalName  String    @map("original_name")
+  mimeType      String    @map("mime_type")
+  sizeBytes     Int       @map("size_bytes")
+  width         Int?
+  height        Int?
+  storageBucket String    @map("storage_bucket")
+  storagePath   String    @unique @map("storage_path")
+  publicUrl     String    @map("public_url")
+  altText       String?   @map("alt_text")
+  uploadedById  String?   @map("uploaded_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at")
+
+  folder        MediaFolder?   @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  uploadedBy    User?          @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  projectImages ProjectImage[]
+
+  @@index([folderId])
+  @@index([mimeType])
+  @@index([deletedAt])
+  @@map("media")
+}
+
+// ==========================================
+// 8. WEBSITE SETTINGS, MENUS, SEO & REDIRECTS
+// ==========================================
+
+model WebsiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  group     String   @default("general")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([group])
+  @@map("website_settings")
+}
+
+model NavigationMenu {
+  id        String  @id @default(cuid())
+  location  String  @default("header")
+  labelVi   String  @map("label_vi")
+  labelEn   String  @map("label_en")
+  href      String
+  parentId  String? @map("parent_id")
+  sortOrder Int     @default(0) @map("sort_order")
+  isVisible Boolean @default(true) @map("is_visible")
+
+  parent   NavigationMenu?  @relation("MenuTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children NavigationMenu[] @relation("MenuTree")
+
+  @@index([location, sortOrder])
+  @@map("navigation_menus")
+}
+
+model SeoMetadata {
+  id           String     @id @default(cuid())
+  pageKey      String     @map("page_key")
+  locale       LocaleCode
+  title        String
+  description  String
+  ogImageUrl   String?    @map("og_image_url")
+  canonicalUrl String?    @map("canonical_url")
+  robots       String     @default("index, follow")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@unique([pageKey, locale])
+  @@map("seo_metadata")
+}
+
+model Redirect {
+  id              String   @id @default(cuid())
+  sourcePath      String   @unique @map("source_path")
+  destinationPath String   @map("destination_path")
+  statusCode      Int      @default(301) @map("status_code")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive])
+  @@map("redirects")
+}
+
+// ==========================================
+// 9. SYSTEM ACTIVITY LOGS
+// ==========================================
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  action    String
+  module    String
+  recordId  String?  @map("record_id")
+  metadata  Json?
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([module, createdAt])
+  @@map("activity_logs")
+}
