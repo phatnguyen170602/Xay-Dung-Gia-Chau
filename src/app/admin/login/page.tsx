@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Lock, ArrowLeft } from "lucide-react";
+import { ClientLoginForm } from "./ClientLoginForm";
 
 export const metadata: Metadata = {
   title: "Admin Login | Gia Chau Construction",
@@ -26,50 +27,10 @@ export default function AdminLoginPage() {
         </div>
 
         <p className="mb-6 border border-border bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
-          Cổng quản trị và xác thực RBAC sẽ được kích hoạt sau khi kết nối cơ sở dữ liệu Supabase PostgreSQL (Giai đoạn 2 &amp; 4).
+          Nhập tên đăng nhập và mật khẩu để truy cập cổng quản trị.
         </p>
 
-        <form className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="admin-username"
-              className="block text-xs font-medium uppercase tracking-wider text-foreground"
-            >
-              Tên đăng nhập
-            </label>
-            <input
-              id="admin-username"
-              type="text"
-              disabled
-              placeholder="superadmin"
-              className="w-full border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground opacity-70"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="admin-password"
-              className="block text-xs font-medium uppercase tracking-wider text-foreground"
-            >
-              Mật khẩu
-            </label>
-            <input
-              id="admin-password"
-              type="password"
-              disabled
-              placeholder="••••••••"
-              className="w-full border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground opacity-70"
-            />
-          </div>
-
-          <button
-            type="button"
-            disabled
-            className="w-full bg-foreground px-4 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-background opacity-50"
-          >
-            Đăng nhập (Chờ kết nối DB)
-          </button>
-        </form>
+        <ClientLoginForm />
 
         <div className="mt-6 border-t border-border pt-4">
           <Link
