@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Info } from "lucide-react";
 import { isValidLocale, localizedPath, type Locale } from "@/lib/utils";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getProjects } from "@/modules/public/catalog";
+import { getPublishedProjects } from "@/modules/public/projects";
 import { ProjectsBrowser } from "@/components/public/projects-browser";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -33,7 +35,7 @@ export default async function ProjectsPage({
   const { lang } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
   const dict = getDictionary(locale);
-  const projects = getProjects(locale);
+  const projects = await getPublishedProjects(locale);
 
   return (
     <div className="bg-background">

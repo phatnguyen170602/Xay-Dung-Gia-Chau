@@ -1,34 +1,71 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
+import { hasPermission } from "@/lib/auth";
 import { hasAnyAdminPermission, requireAdminSession } from "@/lib/admin-auth";
 import { AdminAccessDenied } from "@/components/admin/access-denied";
-import { AdminModulePlaceholder } from "@/components/admin/module-placeholder";
+import {
+  getProjectCategories,
+  listAdminProjects,
+} from "@/modules/projects/repository";
+import { ProjectListClient } from "@/components/admin/projects/project-list-client";
 
 export const metadata: Metadata = { title: "Projects" };
-const REQUIRED = ["projects:read", "projects:create", "projects:update", "projects:delete", "projects:publish"];
+const REQUIRED = ["projects:read"];
 
-export default async function AdminProjectsPage() {
+export default async function AdminProjectsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    page?: string;
+    search?: string;
+    publishStatus?: string;
+    projectStatus?: string;
+    categoryId?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }>;
+}) {
   const session = await requireAdminSession();
   if (!hasAnyAdminPermission(session, REQUIRED)) {
-    return <AdminAccessDenied moduleName="Projects" requiredPermissions={REQUIRED} />;
+    return (
+      <AdminAccessDenied moduleName="Projects" requiredPermissions={REQUIRED} />
+    );
   }
 
-  const [total, published, draft] = await Promise.all([
-    prisma.project.count({ where: { deletedAt: null } }),
-    prisma.project.count({ where: { deletedAt: null, publishStatus: "PUBLISHED" } }),
-    prisma.project.count({ where: { deletedAt: null, publishStatus: "DRAFT" } }),
+  const sp = await searchParams;
+  const [listData, categories] = await Promise.all([
+    listAdminProjects({
+      page: Number(sp.page || 1),
+      pageSize: 10,
+      search: sp.search,
+      publishStatus: sp.publishStatus,
+      projectStatus: sp.projectStatus,
+      categoryId: sp.categoryId,
+      sortBy:
+        sp.sortBy === "updatedAt"
+          ? "updatedAt"
+          : "createdAt",
+      sortDir: sp.sortDir === "asc" ? "asc" : "desc",
+    }),
+    getProjectCategories(),
   ]);
 
   return (
-    <AdminModulePlaceholder
-      title="Projects"
-      description="Quản lý dự án xây dựng, danh mục công trình, thư viện ảnh, nội dung song ngữ và SEO."
-      grantedPermissions={session.user.isSuperAdmin ? ["Super Admin (*)"] : session.user.permissions.filter((p) => p.startsWith("projects:"))}
-      stats={[
-        { label: "Tổng dự án", value: total },
-        { label: "Đã xuất bản", value: published },
-        { label: "Bản nháp", value: draft },
-      ]}
-    />
+    <Suspense fallback={null}>
+      <ProjectListClient
+        items={listData.items}
+        total={listData.total}
+        page={listData.page}
+        pageSize={listData.pageSize}
+        totalPages={listData.totalPages}
+        categories={categories}
+        permissions={{
+          canCreate: hasPermission(session, "projects:create"),
+          canUpdate: hasPermission(session, "projects:update"),
+          canDelete: hasPermission(session, "projects:delete"),
+          canPublish: hasPermission(session, "projects:publish"),
+        }}
+      />
+    </Suspense>
   );
 }

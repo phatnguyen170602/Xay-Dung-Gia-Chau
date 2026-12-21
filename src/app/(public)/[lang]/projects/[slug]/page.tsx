@@ -4,8 +4,11 @@ import type { Metadata } from "next";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import { isValidLocale, localizedPath, type Locale } from "@/lib/utils";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getProjects } from "@/modules/public/catalog";
+import { getPublishedProjectBySlug } from "@/modules/public/projects";
 import { BlueprintCard } from "@/components/public/blueprint-card";
+import { ProjectImageGallery } from "@/components/public/project-image-gallery";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -14,12 +17,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { lang, slug } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
-  const project = getProjects(locale).find((p) => p.slug === slug);
+  const project = await getPublishedProjectBySlug(locale, slug);
   if (!project) return {};
 
   return {
-    title: project.title,
-    description: project.summary,
+    title: project.seoTitle || project.title,
+    description: project.seoDescription || project.summary,
+    openGraph: project.ogImageUrl
+      ? { images: [{ url: project.ogImageUrl }] }
+      : undefined,
     alternates: {
       canonical: localizedPath(locale, `/projects/${slug}`),
     },
@@ -34,7 +40,7 @@ export default async function ProjectDetailPage({
   const { lang, slug } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
   const dict = getDictionary(locale);
-  const project = getProjects(locale).find((p) => p.slug === slug);
+  const project = await getPublishedProjectBySlug(locale, slug);
 
   if (!project) {
     notFound();
@@ -64,13 +70,31 @@ export default async function ProjectDetailPage({
         </div>
 
         <div className="mt-10 border border-border">
-          <BlueprintCard
-            title={project.title}
-            category={project.categoryName}
-            scale={project.scale}
-            statusLabel={project.status}
-          />
+          {project.thumbnailUrl ? (
+            <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={project.thumbnailUrl}
+                alt={project.title}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          ) : (
+            <BlueprintCard
+              title={project.title}
+              category={project.categoryName}
+              scale={project.scale}
+              statusLabel={project.status}
+            />
+          )}
         </div>
+
+        {project.images && project.images.length > 0 && (
+          <ProjectImageGallery
+            images={project.images}
+            projectTitle={project.title}
+          />
+        )}
 
         {/* Technical Metadata Grid */}
         <div className="mt-8 grid gap-px border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">

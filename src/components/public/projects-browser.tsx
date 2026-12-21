@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { cn, localizedPath, type Locale } from "@/lib/utils";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import type { ProjectItem } from "@/modules/public/catalog";
+import type { PublicProjectItem } from "@/modules/public/projects";
 import { BlueprintCard } from "@/components/public/blueprint-card";
 
 export function ProjectsBrowser({
@@ -15,7 +15,7 @@ export function ProjectsBrowser({
 }: {
   locale: Locale;
   dict: Dictionary;
-  projects: ProjectItem[];
+  projects: PublicProjectItem[];
 }) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [query, setQuery] = useState("");
@@ -100,12 +100,23 @@ export function ProjectsBrowser({
               href={localizedPath(locale, `/projects/${project.slug}`)}
               className="group flex flex-col border border-border bg-card transition-colors hover:border-accent"
             >
-              <BlueprintCard
-                title={project.title}
-                category={project.categoryName}
-                scale={project.scale}
-                statusLabel={project.status}
-              />
+              {project.thumbnailUrl ? (
+                <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border bg-surface">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={project.thumbnailUrl}
+                    alt={project.title}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                </div>
+              ) : (
+                <BlueprintCard
+                  title={project.title}
+                  category={project.categoryName}
+                  scale={project.scale}
+                  statusLabel={project.status}
+                />
+              )}
               <div className="flex flex-1 flex-col justify-between p-7">
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs uppercase tracking-wider text-muted">

@@ -6,11 +6,13 @@ import { isValidLocale, localizedPath, type Locale } from "@/lib/utils";
 import {
   getNews,
   getProcessSteps,
-  getProjects,
   getServices,
 } from "@/modules/public/catalog";
+import { getPublishedProjects } from "@/modules/public/projects";
 import { Reveal } from "@/components/shared/reveal";
 import { BlueprintCard } from "@/components/public/blueprint-card";
+
+export const dynamic = "force-dynamic";
 
 export default async function HomePage({
   params,
@@ -21,7 +23,7 @@ export default async function HomePage({
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
   const dict = getDictionary(locale);
   const services = getServices(locale);
-  const projects = getProjects(locale).filter((p) => p.featured);
+  const projects = await getPublishedProjects(locale, { featuredOnly: true });
   const processSteps = getProcessSteps(locale);
   const latestNews = getNews(locale).slice(0, 3);
 
@@ -217,38 +219,57 @@ export default async function HomePage({
           </div>
 
           <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project, idx) => (
-              <Reveal key={project.slug} delay={idx * 0.05}>
-                <Link
-                  href={localizedPath(locale, `/projects/${project.slug}`)}
-                  className="group flex h-full flex-col border border-border bg-card transition-colors hover:border-accent"
-                >
-                  <BlueprintCard
-                    title={project.title}
-                    category={project.categoryName}
-                    scale={project.scale}
-                    statusLabel={project.status}
-                  />
-                  <div className="flex flex-1 flex-col justify-between p-6">
-                    <div className="space-y-2">
-                      <p className="text-xs uppercase tracking-wider text-muted">
-                        {project.location}
-                      </p>
-                      <h3 className="font-serif text-xl font-medium text-foreground group-hover:text-accent">
-                        {project.title}
-                      </h3>
-                      <p className="text-sm leading-relaxed text-muted-foreground">
-                        {project.summary}
-                      </p>
+            {projects.length === 0 ? (
+              <div className="col-span-full border border-dashed border-border bg-surface p-10 text-center text-sm text-muted-foreground">
+                {locale === "en"
+                  ? "Featured projects are being updated from the administration system."
+                  : "Các dự án tiêu biểu đang được cập nhật từ hệ thống quản trị."}
+              </div>
+            ) : (
+              projects.map((project, idx) => (
+                <Reveal key={project.slug} delay={idx * 0.05}>
+                  <Link
+                    href={localizedPath(locale, `/projects/${project.slug}`)}
+                    className="group flex h-full flex-col border border-border bg-card transition-colors hover:border-accent"
+                  >
+                    {project.thumbnailUrl ? (
+                      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border bg-surface">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={project.thumbnailUrl}
+                          alt={project.title}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </div>
+                    ) : (
+                      <BlueprintCard
+                        title={project.title}
+                        category={project.categoryName}
+                        scale={project.scale}
+                        statusLabel={project.status}
+                      />
+                    )}
+                    <div className="flex flex-1 flex-col justify-between p-6">
+                      <div className="space-y-2">
+                        <p className="text-xs uppercase tracking-wider text-muted">
+                          {project.location}
+                        </p>
+                        <h3 className="font-serif text-xl font-medium text-foreground group-hover:text-accent">
+                          {project.title}
+                        </h3>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
+                          {project.summary}
+                        </p>
+                      </div>
+                      <div className="mt-6 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-foreground">
+                        <span>{dict.common.viewDetails}</span>
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                      </div>
                     </div>
-                    <div className="mt-6 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-foreground">
-                      <span>{dict.common.viewDetails}</span>
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                    </div>
-                  </div>
-                </Link>
-              </Reveal>
-            ))}
+                  </Link>
+                </Reveal>
+              ))
+            )}
           </div>
         </div>
       </section>

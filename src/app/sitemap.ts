@@ -1,7 +1,10 @@
 import type { MetadataRoute } from "next";
-import { getNews, getProjects, getServices } from "@/modules/public/catalog";
+import { getNews, getServices } from "@/modules/public/catalog";
+import { getPublishedProjectSlugs } from "@/modules/public/projects";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl =
     process.env.NEXT_PUBLIC_SITE_URL || "https://giachauconstruction.vn";
 
@@ -50,15 +53,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     });
   }
 
-  for (const project of getProjects("vi")) {
+  const projectSlugs = await getPublishedProjectSlugs();
+  for (const slug of projectSlugs) {
     entries.push({
-      url: `${baseUrl}/projects/${project.slug}`,
+      url: `${baseUrl}/projects/${slug}`,
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.7,
     });
     entries.push({
-      url: `${baseUrl}/en/projects/${project.slug}`,
+      url: `${baseUrl}/en/projects/${slug}`,
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.6,
@@ -72,6 +76,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.6,
     });
+  }
+  for (const article of getNews("en")) {
     entries.push({
       url: `${baseUrl}/en/news/${article.slug}`,
       lastModified: new Date(),
