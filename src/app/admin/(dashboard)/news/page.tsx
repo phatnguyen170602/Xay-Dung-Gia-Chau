@@ -1,34 +1,70 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { hasAnyAdminPermission, requireAdminSession } from "@/lib/admin-auth";
+import { hasPermission } from "@/lib/auth";
+import { requireAdminSession } from "@/lib/admin-auth";
 import { AdminAccessDenied } from "@/components/admin/access-denied";
-import { AdminModulePlaceholder } from "@/components/admin/module-placeholder";
+import {
+  getNewsFormOptions,
+  listAdminPosts,
+} from "@/modules/news/repository";
+import { NewsListClient } from "@/components/admin/news/news-list-client";
 
 export const metadata: Metadata = { title: "News" };
-const REQUIRED = ["news:read", "news:create", "news:update", "news:delete", "news:publish"];
 
-export default async function AdminNewsPage() {
+export default async function AdminNewsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    page?: string;
+    search?: string;
+    status?: string;
+    categoryId?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }>;
+}) {
   const session = await requireAdminSession();
-  if (!hasAnyAdminPermission(session, REQUIRED)) {
-    return <AdminAccessDenied moduleName="News" requiredPermissions={REQUIRED} />;
+  if (!hasPermission(session, "news:read")) {
+    return (
+      <AdminAccessDenied
+        moduleName="News"
+        requiredPermissions={["news:read"]}
+      />
+    );
   }
 
-  const [total, published, draft] = await Promise.all([
-    prisma.post.count({ where: { deletedAt: null } }),
-    prisma.post.count({ where: { deletedAt: null, status: "PUBLISHED" } }),
-    prisma.post.count({ where: { deletedAt: null, status: "DRAFT" } }),
+  const sp = await searchParams;
+  const [listData, options] = await Promise.all([
+    listAdminPosts({
+      page: Number(sp.page || 1),
+      pageSize: 10,
+      search: sp.search,
+      status: sp.status,
+      categoryId: sp.categoryId,
+      sortBy:
+        sp.sortBy === "updatedAt" || sp.sortBy === "publishedAt"
+          ? sp.sortBy
+          : "createdAt",
+      sortDir: sp.sortDir === "asc" ? "asc" : "desc",
+    }),
+    getNewsFormOptions(),
   ]);
 
   return (
-    <AdminModulePlaceholder
-      title="News"
-      description="Quản lý bài viết tin tức, cẩm nang kỹ thuật, danh mục, thẻ và lịch xuất bản."
-      grantedPermissions={session.user.isSuperAdmin ? ["Super Admin (*)"] : session.user.permissions.filter((p) => p.startsWith("news:"))}
-      stats={[
-        { label: "Tổng bài viết", value: total },
-        { label: "Đã xuất bản", value: published },
-        { label: "Bản nháp", value: draft },
-      ]}
-    />
+    <Suspense fallback={null}>
+      <NewsListClient
+        items={listData.items}
+        total={listData.total}
+        page={listData.page}
+        totalPages={listData.totalPages}
+        categories={options.categories}
+        permissions={{
+          canCreate: hasPermission(session, "news:create"),
+          canUpdate: hasPermission(session, "news:update"),
+          canDelete: hasPermission(session, "news:delete"),
+          canPublish: hasPermission(session, "news:publish"),
+        }}
+      />
+    </Suspense>
   );
 }

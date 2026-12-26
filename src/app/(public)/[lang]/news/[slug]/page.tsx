@@ -4,7 +4,9 @@ import type { Metadata } from "next";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { isValidLocale, localizedPath, type Locale } from "@/lib/utils";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getNews } from "@/modules/public/catalog";
+import { getPublishedNewsBySlug } from "@/modules/public/news";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -13,12 +15,18 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { lang, slug } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
-  const article = getNews(locale).find((a) => a.slug === slug);
-  if (!article) return {};
+  const result = await getPublishedNewsBySlug(locale, slug);
+  if (!result) return {};
 
+  const { article } = result;
   return {
-    title: article.title,
-    description: article.excerpt,
+    title: article.seoTitle || article.title,
+    description: article.seoDescription || article.excerpt,
+    openGraph: article.ogImageUrl
+      ? { images: [{ url: article.ogImageUrl }] }
+      : article.thumbnailUrl
+      ? { images: [{ url: article.thumbnailUrl }] }
+      : undefined,
     alternates: {
       canonical: localizedPath(locale, `/news/${slug}`),
     },
@@ -33,14 +41,13 @@ export default async function NewsDetailPage({
   const { lang, slug } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
   const dict = getDictionary(locale);
-  const all = getNews(locale);
-  const article = all.find((a) => a.slug === slug);
+  const result = await getPublishedNewsBySlug(locale, slug);
 
-  if (!article) {
+  if (!result) {
     notFound();
   }
 
-  const related = all.filter((a) => a.slug !== article.slug).slice(0, 2);
+  const { article, related } = result;
 
   const articleSchema = {
     "@context": "https://schema.org",
@@ -70,7 +77,7 @@ export default async function NewsDetailPage({
         </Link>
 
         <header className="mt-8 border-b border-border pb-8">
-          <div className="flex items-center gap-4 text-xs uppercase tracking-wider text-muted">
+          <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-wider text-muted">
             <span className="text-accent">{article.categoryName}</span>
             <span>·</span>
             <span>{article.publishedAt}</span>
@@ -78,6 +85,12 @@ export default async function NewsDetailPage({
             <span>
               {article.readTime} {dict.common.readTime}
             </span>
+            {article.authorName && (
+              <>
+                <span>·</span>
+                <span>{article.authorName}</span>
+              </>
+            )}
           </div>
           <h1 className="mt-4 font-display text-3xl font-medium leading-tight text-foreground sm:text-4xl">
             {article.title}
@@ -87,22 +100,34 @@ export default async function NewsDetailPage({
           </p>
         </header>
 
-        <div className="mt-10 space-y-6 text-base leading-relaxed text-foreground/90">
-          {article.content.map((para, i) => (
-            <p key={i}>{para}</p>
-          ))}
-        </div>
+        {article.thumbnailUrl && (
+          <div className="mt-8 overflow-hidden border border-border bg-surface">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={article.thumbnailUrl}
+              alt={article.title}
+              className="max-h-[420px] w-full object-cover"
+            />
+          </div>
+        )}
 
-        <div className="mt-10 flex flex-wrap gap-2 border-t border-border pt-6">
-          {article.tags.map((tag) => (
-            <span
-              key={tag}
-              className="border border-border bg-surface px-3 py-1 text-xs text-muted-foreground"
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
+        <div
+          className="prose prose-neutral dark:prose-invert mt-10 max-w-none text-base leading-relaxed text-foreground/90 [&_h2]:mt-6 [&_h2]:font-serif [&_h2]:text-2xl [&_h3]:mt-4 [&_h3]:font-serif [&_h3]:text-xl [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_img]:my-4 [&_img]:border [&_img]:border-border [&_a]:text-accent [&_a]:underline"
+          dangerouslySetInnerHTML={{ __html: article.contentHtml }}
+        />
+
+        {article.tags.length > 0 && (
+          <div className="mt-10 flex flex-wrap gap-2 border-t border-border pt-6">
+            {article.tags.map((tag) => (
+              <span
+                key={tag}
+                className="border border-border bg-surface px-3 py-1 text-xs text-muted-foreground"
+              >
+                #{tag}
+              </span>
+            ))}
+          </div>
+        )}
 
         {related.length > 0 && (
           <section className="mt-16 border-t border-border pt-10">

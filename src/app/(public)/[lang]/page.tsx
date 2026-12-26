@@ -3,12 +3,10 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Info } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isValidLocale, localizedPath, type Locale } from "@/lib/utils";
-import {
-  getNews,
-  getProcessSteps,
-} from "@/modules/public/catalog";
+import { getProcessSteps } from "@/modules/public/catalog";
 import { getPublishedProjects } from "@/modules/public/projects";
 import { getPublishedServices } from "@/modules/public/services";
+import { getPublishedNews } from "@/modules/public/news";
 import { Reveal } from "@/components/shared/reveal";
 import { BlueprintCard } from "@/components/public/blueprint-card";
 
@@ -22,12 +20,12 @@ export default async function HomePage({
   const { lang } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
   const dict = getDictionary(locale);
-  const [services, projects] = await Promise.all([
+  const [services, projects, latestNews] = await Promise.all([
     getPublishedServices(locale),
     getPublishedProjects(locale, { featuredOnly: true }),
+    getPublishedNews(locale, { limit: 3 }),
   ]);
   const processSteps = getProcessSteps(locale);
-  const latestNews = getNews(locale).slice(0, 3);
 
   return (
     <>

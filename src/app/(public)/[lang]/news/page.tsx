@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { isValidLocale, localizedPath, type Locale } from "@/lib/utils";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getNews } from "@/modules/public/catalog";
+import { getPublishedNews } from "@/modules/public/news";
 import { NewsBrowser } from "@/components/public/news-browser";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -32,7 +34,7 @@ export default async function NewsPage({
   const { lang } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
   const dict = getDictionary(locale);
-  const articles = getNews(locale);
+  const articles = await getPublishedNews(locale);
 
   return (
     <div className="bg-background">

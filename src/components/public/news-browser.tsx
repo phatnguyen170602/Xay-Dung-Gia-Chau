@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { cn, localizedPath, type Locale } from "@/lib/utils";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import type { NewsItem } from "@/modules/public/catalog";
+import type { PublicNewsItem } from "@/modules/public/news";
 
 export function NewsBrowser({
   locale,
@@ -14,7 +14,7 @@ export function NewsBrowser({
 }: {
   locale: Locale;
   dict: Dictionary;
-  articles: NewsItem[];
+  articles: PublicNewsItem[];
 }) {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [query, setQuery] = useState("");
