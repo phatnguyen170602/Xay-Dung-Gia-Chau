@@ -1,32 +1,81 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { hasPermission } from "@/lib/auth";
 import { hasAnyAdminPermission, requireAdminSession } from "@/lib/admin-auth";
 import { AdminAccessDenied } from "@/components/admin/access-denied";
-import { AdminModulePlaceholder } from "@/components/admin/module-placeholder";
+import { ServiceListClient } from "@/components/admin/services/service-list-client";
+import { listAdminServices } from "@/modules/services/repository";
 
 export const metadata: Metadata = { title: "Services" };
 const REQUIRED = ["services:read", "services:manage"];
 
-export default async function AdminServicesPage() {
+export default async function AdminServicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    page?: string;
+    pageSize?: string;
+    search?: string;
+    publishStatus?: string;
+    categoryId?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }>;
+}) {
   const session = await requireAdminSession();
   if (!hasAnyAdminPermission(session, REQUIRED)) {
-    return <AdminAccessDenied moduleName="Services" requiredPermissions={REQUIRED} />;
+    return (
+      <AdminAccessDenied moduleName="Services" requiredPermissions={REQUIRED} />
+    );
   }
 
-  const [total, categories] = await Promise.all([
-    prisma.service.count({ where: { deletedAt: null } }),
-    prisma.serviceCategory.count(),
+  const sp = await searchParams;
+  const page = Number(sp.page || 1);
+  const pageSize = Number(sp.pageSize || 10);
+  const search = sp.search || "";
+  const publishStatus = sp.publishStatus || "";
+  const categoryId = sp.categoryId || "";
+  const sortBy =
+    sp.sortBy === "updatedAt" || sp.sortBy === "title"
+      ? sp.sortBy
+      : "createdAt";
+  const sortDir = sp.sortDir === "asc" ? "asc" : "desc";
+
+  const [data, categories] = await Promise.all([
+    listAdminServices({
+      page,
+      pageSize,
+      search,
+      publishStatus,
+      categoryId,
+      sortBy,
+      sortDir,
+    }),
+    prisma.serviceCategory.findMany({
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, nameVi: true },
+    }),
   ]);
 
+  const canManage = hasPermission(session, "services:manage");
+
   return (
-    <AdminModulePlaceholder
-      title="Services"
-      description="Quản lý dịch vụ thiết kế, thi công phần thô, hoàn thiện, nội thất và pháp lý xây dựng."
-      grantedPermissions={session.user.isSuperAdmin ? ["Super Admin (*)"] : session.user.permissions.filter((p) => p.startsWith("services:"))}
-      stats={[
-        { label: "Dịch vụ", value: total },
-        { label: "Danh mục dịch vụ", value: categories },
-      ]}
-    />
+    <Suspense fallback={null}>
+      <ServiceListClient
+        items={data.items}
+        total={data.total}
+        page={data.page}
+        pageSize={data.pageSize}
+        totalPages={data.totalPages}
+        categories={categories}
+        permissions={{
+          canCreate: canManage,
+          canUpdate: canManage,
+          canDelete: canManage,
+          canPublish: canManage,
+        }}
+      />
+    </Suspense>
   );
 }

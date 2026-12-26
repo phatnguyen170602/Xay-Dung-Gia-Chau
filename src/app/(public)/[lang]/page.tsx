@@ -6,9 +6,9 @@ import { isValidLocale, localizedPath, type Locale } from "@/lib/utils";
 import {
   getNews,
   getProcessSteps,
-  getServices,
 } from "@/modules/public/catalog";
 import { getPublishedProjects } from "@/modules/public/projects";
+import { getPublishedServices } from "@/modules/public/services";
 import { Reveal } from "@/components/shared/reveal";
 import { BlueprintCard } from "@/components/public/blueprint-card";
 
@@ -22,8 +22,10 @@ export default async function HomePage({
   const { lang } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
   const dict = getDictionary(locale);
-  const services = getServices(locale);
-  const projects = await getPublishedProjects(locale, { featuredOnly: true });
+  const [services, projects] = await Promise.all([
+    getPublishedServices(locale),
+    getPublishedProjects(locale, { featuredOnly: true }),
+  ]);
   const processSteps = getProcessSteps(locale);
   const latestNews = getNews(locale).slice(0, 3);
 

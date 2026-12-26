@@ -6,6 +6,7 @@ import { HouseLoader } from "@/components/shared/house-loader";
 import { PublicHeader } from "@/components/public/header";
 import { PublicFooter } from "@/components/public/footer";
 import { FloatingSocial } from "@/components/public/floating-social";
+import { getPublishedServices } from "@/modules/public/services";
 
 export async function generateStaticParams() {
   return [{ lang: "vi" }, { lang: "en" }];
@@ -62,6 +63,7 @@ export default async function PublicLayout({
   }
 
   const dict = getDictionary(lang);
+  const footerServices = await getPublishedServices(lang);
 
   const organizationSchema = {
     "@context": "https://schema.org",
@@ -86,7 +88,7 @@ export default async function PublicLayout({
       <HouseLoader />
       <PublicHeader locale={lang} dict={dict} />
       <main className="flex-1">{children}</main>
-      <PublicFooter locale={lang} dict={dict} />
+      <PublicFooter locale={lang} dict={dict} services={footerServices} />
       <FloatingSocial locale={lang} dict={dict} />
     </div>
   );

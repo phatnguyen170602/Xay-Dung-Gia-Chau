@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/shared/theme-provider";
 import { Menu, X, Sun, Moon, Globe } from "lucide-react";
 import { cn, localizedPath, type Locale } from "@/lib/utils";
 import type { Dictionary } from "@/lib/i18n/dictionaries";

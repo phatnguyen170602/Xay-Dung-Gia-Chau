@@ -2,16 +2,17 @@ import Link from "next/link";
 import { MapPin, Phone, Mail, Clock } from "lucide-react";
 import { localizedPath, type Locale } from "@/lib/utils";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { getServices } from "@/modules/public/catalog";
+import type { PublicServiceItem } from "@/modules/public/services";
 
 export function PublicFooter({
   locale,
   dict,
+  services,
 }: {
   locale: Locale;
   dict: Dictionary;
+  services: Pick<PublicServiceItem, "slug" | "title">[];
 }) {
-  const services = getServices(locale);
 
   return (
     <footer className="border-t border-border bg-surface text-foreground">

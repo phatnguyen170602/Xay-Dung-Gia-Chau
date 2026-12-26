@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
-import { getNews, getServices } from "@/modules/public/catalog";
+import { getNews } from "@/modules/public/catalog";
 import { getPublishedProjectSlugs } from "@/modules/public/projects";
+import { getPublishedServiceSlugs } from "@/modules/public/services";
 
 export const dynamic = "force-dynamic";
 
@@ -36,24 +37,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  for (const service of getServices("vi")) {
+  const [serviceSlugs, projectSlugs] = await Promise.all([
+    getPublishedServiceSlugs(),
+    getPublishedProjectSlugs(),
+  ]);
+
+  for (const slug of serviceSlugs) {
     entries.push({
-      url: `${baseUrl}/services/${service.slug}`,
+      url: `${baseUrl}/services/${slug}`,
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.7,
     });
-  }
-  for (const service of getServices("en")) {
     entries.push({
-      url: `${baseUrl}/en/services/${service.slug}`,
+      url: `${baseUrl}/en/services/${slug}`,
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.6,
     });
   }
 
-  const projectSlugs = await getPublishedProjectSlugs();
   for (const slug of projectSlugs) {
     entries.push({
       url: `${baseUrl}/projects/${slug}`,

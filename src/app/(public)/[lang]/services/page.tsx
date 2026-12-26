@@ -3,8 +3,10 @@ import type { Metadata } from "next";
 import { ArrowRight, Check } from "lucide-react";
 import { isValidLocale, localizedPath, type Locale } from "@/lib/utils";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getServices } from "@/modules/public/catalog";
+import { getPublishedServices } from "@/modules/public/services";
 import { Reveal } from "@/components/shared/reveal";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -34,7 +36,7 @@ export default async function ServicesPage({
   const { lang } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
   const dict = getDictionary(locale);
-  const services = getServices(locale);
+  const services = await getPublishedServices(locale);
 
   return (
     <div className="bg-background">

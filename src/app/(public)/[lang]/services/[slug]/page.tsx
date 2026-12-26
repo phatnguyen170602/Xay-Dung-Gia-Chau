@@ -4,7 +4,9 @@ import type { Metadata } from "next";
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock } from "lucide-react";
 import { isValidLocale, localizedPath, type Locale } from "@/lib/utils";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getServices } from "@/modules/public/catalog";
+import { getPublishedServiceBySlug } from "@/modules/public/services";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -13,12 +15,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { lang, slug } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
-  const service = getServices(locale).find((s) => s.slug === slug);
+  const service = await getPublishedServiceBySlug(locale, slug);
   if (!service) return {};
 
   return {
-    title: service.title,
-    description: service.shortDescription,
+    title: service.seoTitle || service.title,
+    description: service.seoDescription || service.shortDescription,
+    openGraph: service.ogImageUrl
+      ? { images: [{ url: service.ogImageUrl }] }
+      : undefined,
     alternates: {
       canonical: localizedPath(locale, `/services/${slug}`),
     },
@@ -33,8 +38,7 @@ export default async function ServiceDetailPage({
   const { lang, slug } = await params;
   const locale: Locale = isValidLocale(lang) ? lang : "vi";
   const dict = getDictionary(locale);
-  const services = getServices(locale);
-  const service = services.find((s) => s.slug === slug);
+  const service = await getPublishedServiceBySlug(locale, slug);
 
   if (!service) {
     notFound();
